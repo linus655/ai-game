@@ -1,0 +1,7 @@
+# Caddy reverse proxy with an automatic Let's Encrypt certificate.
+# Replace game.example.com with your own domain and add this block to /etc/caddy/Caddyfile.
+# Caddy forwards WebSocket upgrades (/game) automatically.
+game.example.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+}
