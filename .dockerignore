@@ -1,0 +1,19 @@
+# Keep the build context small and never copy secrets into the image.
+.git
+node_modules
+dist
+data
+coverage
+deploy
+.claude
+.vscode
+.idea
+*.log
+.env
+.env.*
+*.pem
+*.key
+*.crt
+Dockerfile
+docker-compose.yml
+.dockerignore

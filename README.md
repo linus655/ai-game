@@ -9,6 +9,7 @@ The game runs in the browser. A Node.js server holds the game state and synchron
 ## Contents
 
 - [Getting started](#getting-started)
+- [Run with Docker](#run-with-docker)
 - [Tech stack and project structure](#tech-stack-and-project-structure)
 - [Architecture](#architecture)
 - [Game mechanics and balancing](#game-mechanics-and-balancing)
@@ -36,6 +37,29 @@ Requires Node.js 20.12 or newer. The server then runs with Vite middleware and h
 
 To change the port or other settings, copy `.env.example` to `.env` and edit it.
 
+## Run with Docker
+
+The only requirement is [Docker](https://docs.docker.com/get-docker/) with Compose. From the project folder:
+
+```sh
+docker compose up -d
+```
+
+Open http://localhost:3000. That's it: the image installs the dependencies, runs the tests, builds the client and starts the server.
+
+| Task | Command |
+| --- | --- |
+| Start (builds the image the first time) | `docker compose up -d` |
+| Update after `git pull` | `docker compose up -d --build` |
+| Show logs | `docker compose logs -f` |
+| Stop | `docker compose down` |
+| Stop and delete saved games | `docker compose down -v` |
+
+- **Port:** set `PORT` in a `.env` file next to `docker-compose.yml` (for example `PORT=8080`) to use another port on your machine.
+- **Saved games:** lobbies and running matches are stored in the `game-data` volume and survive restarts and updates.
+- **Security:** the server runs as the unprivileged `node` user, and `.dockerignore` keeps `.env` files, keys and git history out of the image.
+- **HTTPS:** put a reverse proxy in front of the container, for example Caddy with `reverse_proxy localhost:3000` (see `deploy/Caddyfile.example`).
+
 ## Tech stack and project structure
 
 The project is a single npm package (`ai-company`, ES modules) with about 3,400 lines of code. Frontend and backend are served by the same Node.js process.
@@ -46,7 +70,7 @@ The project is a single npm package (`ai-company`, ES modules) with about 3,400 
 | Backend | Node.js (HTTP server + `ws` 8 for WebSockets) |
 | Persistence | JSON file (`data/rooms.json`) |
 | Tests | Node's built-in test runner (`node --test`) |
-| Hosting | systemd service behind Caddy (HTTPS, Let's Encrypt) |
+| Hosting | Docker Compose, or a systemd service behind Caddy (HTTPS, Let's Encrypt) |
 
 ```
 ai-game/
@@ -75,6 +99,8 @@ ai-game/
 │   └── map-data.js          Encoded world map
 ├── test/                    Unit tests (node --test)
 ├── deploy/                  Deployment script and example configs for systemd and Caddy
+├── Dockerfile               Multi-stage image: test + build, then a small runtime image
+├── docker-compose.yml       One-command start with a volume for saved games
 ├── .env.example             Template for local settings
 └── vite.config.js
 ```
@@ -269,7 +295,7 @@ Set them in the environment or in a `.env` file in the project folder (template:
 
 ### Production
 
-The `deploy/` folder contains everything to run the game on your own Linux server:
+The easiest way is [Docker](#run-with-docker). Without Docker, the `deploy/` folder contains everything to run the game on your own Linux server:
 
 | File | Purpose |
 | --- | --- |

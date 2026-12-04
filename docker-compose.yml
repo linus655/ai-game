@@ -1,0 +1,17 @@
+# Start the game with:  docker compose up -d
+# Then open http://localhost:3000 (or the port set in PORT).
+services:
+  ai-game:
+    build: .
+    image: ai-company
+    container_name: ai-company
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - game-data:/data
+
+volumes:
+  # Lobbies and running matches survive restarts and updates.
+  game-data:
