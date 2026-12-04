@@ -26,12 +26,12 @@ export function tileAt(x, y) {
 }
 
 export const terrains = {
-  developed: { name: 'Developed Land', sensitivity: .65 },
-  dry: { name: 'Dry Plains', sensitivity: .9 },
-  grass: { name: 'Grasslands', sensitivity: 1 },
-  forest: { name: 'Forest', sensitivity: 1.65 },
-  wetland: { name: 'Sensitive Coast', sensitivity: 2.2 },
-  highland: { name: 'Highlands', sensitivity: 1.2 },
+  developed: { name: 'Developed Land', sensitivity: .65, note: 'Already built-up land. The safest place for heavy industry.' },
+  dry: { name: 'Dry Plains', sensitivity: .9, note: 'Sparse, hardy land. Slightly below average damage.' },
+  grass: { name: 'Grasslands', sensitivity: 1, note: 'Open fields with average sensitivity.' },
+  forest: { name: 'Forest', sensitivity: 1.65, note: 'Valuable ecosystems that suffer badly from pollution.' },
+  wetland: { name: 'Sensitive Coast', sensitivity: 2.2, note: 'Fragile shores and wetlands. Avoid dirty plants here.' },
+  highland: { name: 'Highlands', sensitivity: 1.2, note: 'Rugged terrain, a little more sensitive than average.' },
 };
 
 export function terrainKindAt(x, y) {
