@@ -2,6 +2,7 @@
   "name": "ai-company",
   "private": true,
   "description": "Round-based multiplayer strategy game: grow your AI company without wrecking the planet.",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=20.12"
