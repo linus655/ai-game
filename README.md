@@ -303,4 +303,9 @@ Your real server configs stay on the server; the repository only contains the `.
 
 - [ ] There are no tests for the server (lobby, reconnect, timer, persistence) yet; only the shared game rules are tested.
 - [ ] No CI is set up; tests run only locally and in `deploy/deploy.sh`.
-- [ ] Choose an open-source license and add a `LICENSE` file.
+
+## License
+
+[MIT](LICENSE) © 2026 Linus Hemme. You may use, copy, modify and distribute this project, including commercially, as long as the copyright notice and license text are kept.
+
+The fonts "Press Start 2P" and "Pixelify Sans" are installed from npm and licensed under the SIL Open Font License 1.1.
