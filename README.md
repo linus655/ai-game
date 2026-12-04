@@ -8,7 +8,11 @@ The game runs in the browser. A Node.js server holds the game state and synchron
 
 ## Contents
 
-- [Getting started](#getting-started)
+- [Quick start](#quick-start)
+  - [Start with Docker](#step-2a-start-with-docker)
+  - [Start with Node.js](#step-2b-start-with-nodejs)
+  - [Play with friends](#play-with-friends)
+  - [Troubleshooting](#troubleshooting)
 - [Tech stack and project structure](#tech-stack-and-project-structure)
 - [Architecture](#architecture)
 - [Game mechanics and balancing](#game-mechanics-and-balancing)
@@ -17,24 +21,96 @@ The game runs in the browser. A Node.js server holds the game state and synchron
 - [Configuration and deployment](#configuration-and-deployment)
 - [Development](#development)
 
-## Getting started
+## Quick start
+
+You can run the game on any computer (Windows, macOS or Linux) in one of two ways. You only need **one** of them:
+
+| Way | What you need to install | Best for |
+| --- | --- | --- |
+| **A. Docker** (recommended) | Only [Docker](https://docs.docker.com/get-docker/). Node.js is **not** needed, it runs inside the container. | Just playing or hosting the game |
+| **B. Node.js** | [Node.js](https://nodejs.org/) version **20.12 or newer** (the "LTS" download is fine). | Changing the code |
+
+### Step 1: Get the code
+
+With Git:
 
 ```sh
-npm ci
-npm run dev
+git clone https://github.com/linus655/ai-game.git
+cd ai-game
 ```
 
-Requires Node.js 20.12 or newer. The server then runs with Vite middleware and hot reload at http://localhost:5173. To test multiplayer, open a second browser window and join with the six-digit lobby code. Devices on the same network can connect using the computer's IP address and port 5173.
+Without Git: on the GitHub page click **Code → Download ZIP**, unpack it and open a terminal in the unpacked folder.
+
+> **Terminal?** On Windows open *PowerShell*, on macOS the *Terminal* app. Use `cd` to go into the project folder, for example `cd Downloads/ai-game`.
+
+### Step 2A: Start with Docker
+
+1. Install Docker:
+   - **Windows / macOS:** install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and **start it** (the whale icon must be running).
+   - **Linux:** install [Docker Engine](https://docs.docker.com/engine/install/) with the Compose plugin.
+2. In the project folder, run:
+
+   ```sh
+   docker compose up -d
+   ```
+
+   The first start takes a few minutes: Docker downloads Node.js, installs the dependencies, runs the tests and builds the game. Later starts take seconds.
+3. Open **http://localhost:3000** in your browser. Done.
+
+| Task | Command |
+| --- | --- |
+| Start (builds the image the first time) | `docker compose up -d` |
+| Update to the newest version | `git pull`, then `docker compose up -d --build` |
+| Show the server log | `docker compose logs -f` |
+| Stop | `docker compose down` |
+| Stop and delete all saved games | `docker compose down -v` |
+
+- **Port:** to use another port than 3000, create a file named `.env` next to `docker-compose.yml` containing for example `PORT=8080`, then open http://localhost:8080.
+- **Saved games:** lobbies and running matches are kept in the Docker volume `game-data`, so they survive restarts and updates.
+- **Security:** the server runs as the unprivileged `node` user, and `.dockerignore` keeps `.env` files, keys and git history out of the image.
+
+### Step 2B: Start with Node.js
+
+1. Install [Node.js](https://nodejs.org/) 20.12 or newer. Check it with `node -v`.
+2. In the project folder, run:
+
+   ```sh
+   npm ci
+   npm run build
+   npm start
+   ```
+
+3. Open **http://localhost:5173** in your browser.
+
+For development, run `npm ci` once and then `npm run dev`: the page reloads automatically when you change the code.
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Development server with Vite (`node server/index.js --dev`) |
+| `npm ci` | Install the dependencies (once, and after updates) |
+| `npm run dev` | Development server with hot reload (`node server/index.js --dev`) |
 | `npm run build` | Build the frontend into `dist/` |
 | `npm start` | Production server, serves `dist/` (build first) |
 | `npm test` | Run the unit tests |
-| `npm run deploy` | Build and deploy on your own server (see [Production](#production)) |
+| `npm run deploy` | Build and deploy on your own Linux server (see [Production](#production)) |
 
 To change the port or other settings, copy `.env.example` to `.env` and edit it.
+
+### Play with friends
+
+- **Same computer:** open a second browser window, create a lobby in one and join with the six-digit code in the other. Or click **Add bot** to play alone.
+- **Same Wi-Fi / network:** your friends open `http://<your-computer's-IP>:3000` (Docker) or `:5173` (Node.js). You find your IP with `ipconfig` (Windows) or `ip addr` / System Settings (macOS, Linux). Your firewall may ask to allow the connection.
+- **Over the internet:** run the game on a server or VPS and put HTTPS in front of it, for example with Caddy (see [Production](#production) and `deploy/Caddyfile.example`).
+
+### Troubleshooting
+
+| Problem | Solution |
+| --- | --- |
+| `docker: command not found` | Docker is not installed, or the terminal was opened before installing it. Install Docker and open a new terminal. |
+| `Cannot connect to the Docker daemon` | Docker Desktop is not running. Start it and wait until it says it is running. |
+| `port is already allocated` / `address already in use` | Another program uses the port. Set another one in `.env`, for example `PORT=8080`. |
+| `npm: command not found` or `node -v` shows a version below 20.12 | Install the current Node.js LTS version from nodejs.org. |
+| The page shows "File not found. Run npm run build first." | With Node.js you need to run `npm run build` before `npm start`. |
+| Friends cannot connect | Use your computer's network IP instead of `localhost`, and allow the port in your firewall. |
 
 ## Tech stack and project structure
 
@@ -46,7 +122,7 @@ The project is a single npm package (`ai-company`, ES modules) with about 3,400 
 | Backend | Node.js (HTTP server + `ws` 8 for WebSockets) |
 | Persistence | JSON file (`data/rooms.json`) |
 | Tests | Node's built-in test runner (`node --test`) |
-| Hosting | systemd service behind Caddy (HTTPS, Let's Encrypt) |
+| Hosting | Docker Compose, or a systemd service behind Caddy (HTTPS, Let's Encrypt) |
 
 ```
 ai-game/
@@ -75,6 +151,8 @@ ai-game/
 │   └── map-data.js          Encoded world map
 ├── test/                    Unit tests (node --test)
 ├── deploy/                  Deployment script and example configs for systemd and Caddy
+├── Dockerfile               Multi-stage image: test + build, then a small runtime image
+├── docker-compose.yml       One-command start with a volume for saved games
 ├── .env.example             Template for local settings
 └── vite.config.js
 ```
@@ -269,7 +347,7 @@ Set them in the environment or in a `.env` file in the project folder (template:
 
 ### Production
 
-The `deploy/` folder contains everything to run the game on your own Linux server:
+The easiest way is [Docker](#step-2a-start-with-docker). Without Docker, the `deploy/` folder contains everything to run the game on your own Linux server:
 
 | File | Purpose |
 | --- | --- |
