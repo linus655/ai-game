@@ -1,14 +1,32 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { assets, continents } from '../server/game.js';
-import { continentViews, landAt, localX, mapHeight, mapWidth, terrainKindAt, tileAt, tileDetails, tileSize } from '../server/terrain.js';
+import { assets, continents } from '../../../shared/game.js';
+import { continentViews, landAt, localX, mapHeight, mapWidth, terrainKindAt, tileAt, tileDetails, tileSize } from '../../../shared/terrain.js';
+import deadTree from '../assets/tree-dead.gif';
+import healthyTree from '../assets/tree-healthy.gif';
 
-export const colors = ['#89bb77', '#d2ad63', '#86a7a5', '#77a868', '#b69e6e', '#b07866'];
-const palettes = colors.map(color => color.slice(1).match(/../g).map(value => parseInt(value, 16)));
+// Player colors, taken from the sprite palette: panel blue, hazard yellow, leaf green, chimney red, copper, steel.
+export const colors = ['#63b3e3', '#f2d43c', '#7fbf6a', '#e65a4a', '#d0904f', '#dce4eb'];
 const anchors = [[-103, 45], [19, 52], [100, 38], [-60, -14], [20, 7], [135, -24]];
 const codes = ['NA', 'EU', 'AS', 'SA', 'AF', 'OZ'];
-const sea = [25, 50, 57];
-const terrainShades = { developed: 4, dry: 8, grass: 0, forest: -8, wetland: -4, highland: -12 };
 const worldView = { x: 0, y: 0, width: mapWidth, height: mapHeight };
+
+// The map is drawn in chunky blocks of 4 × 4 map pixels, like the sprites.
+const block = 4;
+const rgb = hex => hex.slice(1).match(/../g).map(value => parseInt(value, 16));
+const mix = (a, b, amount) => a.map((value, i) => Math.round(value + (b[i] - value) * amount));
+const playerColors = colors.map(rgb);
+const ink = rgb('#1e2442');
+const sea = { deep: rgb('#12466b'), ripple: rgb('#1b5a85'), shallow: rgb('#2f7aa6') };
+// Terrain colors from the EASY_AI globe: greens for living land, slate for built-up land.
+const terrainColors = {
+  developed: rgb('#9eafbe'), dry: rgb('#a8b35a'), grass: rgb('#54913f'),
+  forest: rgb('#3d7a3a'), wetland: rgb('#7dbd9a'), highland: rgb('#7d8f72'),
+};
+const burntColors = {
+  developed: rgb('#6b5a52'), dry: rgb('#6e4430'), grass: rgb('#5a3a2a'),
+  forest: rgb('#4a2a20'), wetland: rgb('#4a3a35'), highland: rgb('#5a4038'),
+};
+const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
 
 export function mapTileFromPointer(element, x, y) {
   const view = continentViews[Number(element.dataset.landMap)];
@@ -20,40 +38,43 @@ export function mapTileFromPointer(element, x, y) {
 
 function MapCanvas({ view, seat, active, onSelect, collapsed = false }) {
   const ref = useRef(null);
+  const width = Math.ceil(view.width / block), height = Math.ceil(view.height / block);
   useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas.getContext('2d');
-    const bitmap = ctx.createImageData(view.width, view.height);
-    for (let y = 0; y < view.height; y++) {
-      for (let x = 0; x < view.width; x++) {
-        const px = x + view.x, py = y + view.y;
-        const region = landAt(px, py);
-        const water = region < 0 || (seat != null && region !== seat);
-        const color = water ? sea : collapsed ? [100, 54, 44] : palettes[region];
-        const shade = water ? 0 : seat != null ? terrainShades[terrainKindAt(px, py)] : region === active ? 0 : -14;
-        const offset = (y * view.width + x) * 4;
-        bitmap.data[offset] = color[0] + shade;
-        bitmap.data[offset + 1] = color[1] + shade;
-        bitmap.data[offset + 2] = color[2] + shade;
-        bitmap.data[offset + 3] = 255;
-      }
-    }
-
-    // Blend only across raster boundaries, leaving the interior colors flat.
-    const source = bitmap.data.slice();
-    const stride = view.width * 4;
-    for (let y = 1; y < view.height - 1; y++) {
-      for (let x = 1; x < view.width - 1; x++) {
-        const offset = y * stride + x * 4;
-        for (let channel = 0; channel < 3; channel++) {
-          const i = offset + channel;
-          bitmap.data[i] = (12 * source[i] + source[i - 4] + source[i + 4]
-            + source[i - stride] + source[i + stride]) / 16;
+    const ctx = ref.current.getContext('2d');
+    const bitmap = ctx.createImageData(width, height);
+    const regionAt = (bx, by) => {
+      const region = landAt(view.x + bx * block + block / 2, view.y + by * block + block / 2);
+      return region < 0 || (seat != null && region !== seat) ? -1 : region;
+    };
+    for (let by = 0; by < height; by++) {
+      for (let bx = 0; bx < width; bx++) {
+        const region = regionAt(bx, by);
+        const neighbors = [regionAt(bx + 1, by), regionAt(bx - 1, by), regionAt(bx, by + 1), regionAt(bx, by - 1)];
+        let color;
+        if (region < 0) {
+          // Shallow water along the coast, scattered ripples further out.
+          color = neighbors.some(item => item >= 0) ? sea.shallow : hash(bx, by) % 23 === 0 ? sea.ripple : sea.deep;
+        } else {
+          const coast = neighbors.some(item => item < 0);
+          if (seat == null) {
+            color = playerColors[region];
+            if (active != null && region !== active) color = mix(color, ink, 0.35);
+          } else {
+            // Terrain is decided per game tile, so the colors match the tiles you build on.
+            const px = view.x + bx * block, py = view.y + by * block;
+            const tx = Math.floor(px / tileSize), ty = Math.floor(py / tileSize);
+            const kind = terrainKindAt(tx * tileSize + tileSize / 2, ty * tileSize + tileSize / 2);
+            color = (collapsed ? burntColors : terrainColors)[kind];
+            if ((tx + ty) % 2) color = mix(color, [255, 255, 255], 0.06);
+          }
+          if (coast) color = mix(color, ink, 0.45);
         }
+        const offset = (by * width + bx) * 4;
+        bitmap.data.set([...color, 255], offset);
       }
     }
     ctx.putImageData(bitmap, 0, 0);
-  }, [view, seat, active, collapsed]);
+  }, [view, seat, active, collapsed, width, height]);
   function selectLand(event) {
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = view.x + (event.clientX - bounds.left) * view.width / bounds.width;
@@ -61,7 +82,7 @@ function MapCanvas({ view, seat, active, onSelect, collapsed = false }) {
     const region = landAt(x, y);
     if (region >= 0) onSelect(region);
   }
-  return <canvas ref={ref} width={view.width} height={view.height} onClick={onSelect ? selectLand : undefined} aria-hidden="true" />;
+  return <canvas ref={ref} width={width} height={height} onClick={onSelect ? selectLand : undefined} aria-hidden="true" />;
 }
 
 export default function WorldMap({ room, active, onSelect, formatParameters }) {
@@ -82,11 +103,38 @@ export default function WorldMap({ room, active, onSelect, formatParameters }) {
   </div>;
 }
 
+// A few trees grow on the continent's forests. They die off as the land loses health.
+const treeCount = 9;
+function Trees({ view, player }) {
+  const spots = useMemo(() => {
+    const candidates = [];
+    for (let y = view.y; y < view.y + view.height; y += tileSize) {
+      for (let x = view.x; x < view.x + view.width; x += tileSize) {
+        const site = tileDetails(tileAt(x, y));
+        if (site?.seat === player.seat && (site.kind === 'forest' || site.kind === 'grass')) candidates.push(site);
+      }
+    }
+    const forests = candidates.filter(site => site.kind === 'forest');
+    const pool = forests.length >= treeCount ? forests : candidates;
+    const step = Math.max(1, Math.floor(pool.length / treeCount));
+    return pool.filter((_, index) => index % step === Math.floor(step / 2)).slice(0, treeCount);
+  }, [view, player.seat]);
+  const occupied = new Set(player.placements.map(site => site.tile));
+  const dead = player.health >= 95 ? 0 : Math.ceil(treeCount * (100 - player.health) / 100);
+  // Trees die in a fixed order, so the same ones stay dead from round to round.
+  const order = spots.map((site, index) => ({ site, rank: hash(site.tile, 7) % 1000, index })).sort((a, b) => a.rank - b.rank);
+  const deadTiles = new Set(order.slice(0, dead).map(item => item.site.tile));
+  return <div className="trees" aria-hidden="true">
+    {spots.filter(site => !occupied.has(site.tile)).map(site => <img key={site.tile} className="map-tree" src={deadTiles.has(site.tile) ? deadTree : healthyTree} alt=""
+      draggable={false} style={{ left: (localX(player.seat, site.x) - view.x) / view.width * 100 + '%', top: (site.y - view.y) / view.height * 100 + '%' }} />)}
+  </div>;
+}
+
 function Wildfire({ view, seat }) {
   const hotspots = useMemo(() => {
     const points = [];
-    for (let y = 12; y < view.height; y += 24) {
-      for (let x = 12; x < view.width; x += 24) {
+    for (let y = 16; y < view.height; y += 32) {
+      for (let x = 16; x < view.width; x += 32) {
         const seed = x * 17 + y * 31;
         const px = x + seed % 13 - 6, py = y + seed % 17 - 8;
         if (landAt(view.x + px, view.y + py) === seat) {
@@ -117,6 +165,7 @@ export function ContinentMap({ player, active, preview, onSelect, onPreview, lat
       onPointerMove={event => { if (placement) onPreview(mapTileFromPointer(event.currentTarget, event.clientX, event.clientY)); }}
       onPointerLeave={() => onPreview(null)}>
       <MapCanvas view={view} seat={player.seat} active={player.seat} collapsed={player.health === 0} />
+      <Trees view={view} player={player} />
       {player.health === 0 && <Wildfire view={view} seat={player.seat} />}
       {ownLand && <span className={'tile-highlight' + (placement && player.placements.some(site => site.tile === highlighted.tile) ? ' occupied' : '')}
         style={{ ...position(highlighted.tile), width: tileSize / view.width * 100 + '%', height: tileSize / view.height * 100 + '%' }} />}
@@ -135,3 +184,5 @@ export function ContinentMap({ player, active, preview, onSelect, onPreview, lat
     </div>
   </div>;
 }
+
+export { deadTree, healthyTree };

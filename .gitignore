@@ -1,2 +1,49 @@
+# Dependencies
 node_modules/
+
+# Build output
 dist/
+
+# Runtime data: saved lobbies and matches, including player session tokens
+data/
+*.tmp
+
+# Environment files and secrets: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ecdsa*
+id_ed25519*
+secrets/
+credentials*.json
+
+# Local deployment config for your own server (the repository only ships *.example templates)
+deploy/*.local
+deploy/*.local.*
+deploy/Caddyfile
+deploy/*.service
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test coverage
+coverage/
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Claude Code personal settings
+.claude/settings.local.json

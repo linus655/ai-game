@@ -1,0 +1,31 @@
+# systemd unit for the game server. Copy to /etc/systemd/system/ai-game.service and adjust paths and user.
+# Create the user first: useradd --system --no-create-home aigame
+[Unit]
+Description=AI Company game server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=aigame
+Group=aigame
+WorkingDirectory=/opt/ai-game
+ExecStart=/usr/bin/node server/index.js
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3000
+Environment=STATE_FILE=/var/lib/ai-game/rooms.json
+StateDirectory=ai-game
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
